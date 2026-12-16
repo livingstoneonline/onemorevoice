@@ -3,7 +3,7 @@
 #                         python3 bash/make-sitemap.py --dry-run   (prints the summary, writes nothing)
 #
 # Included: index.html (as "/"), every html/**/*.html that has a self-referencing
-#           <link rel="canonical">, and every pdf/**/*.pdf.
+#           <link rel="canonical">, and every pdf/**/*.pdf except PDF_UNLISTED_DIRS.
 # Excluded: redirect stubs (pages with http-equiv="refresh"), 404.html, pages without a
 #           canonical (unpublished drafts/templates), pages in UNLISTED, and .docx/.xlsx files.
 # lastmod:  date of the newest commit that touched the file, ignoring bulk commits (those
@@ -19,6 +19,9 @@ BULK_N = 100
 # and html/sitemap.html), so they are kept out of sitemap.xml too.
 UNLISTED = {"html/transcriptions/liv_" + n + "_ART.html" for n in
             ("021002", "021007", "021033", "021066", "021068", "021075", "021090")}
+# PDFs of public-domain reprints (1838-1911 texts also widely available elsewhere). Google does not
+# index them, so they are kept out of sitemap.xml. They stay linked from their hub pages.
+PDF_UNLISTED_DIRS = ("pdf/victorian-folklore/", "pdf/reference/")
 root =os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(root)
 dry = "--dry-run" in sys.argv
@@ -64,7 +67,13 @@ for p in sorted(candidates):
         continue
     paths.append(p)
 for d, _, fs in os.walk("pdf"):
-    paths += [os.path.join(d, f) for f in fs if f.endswith(".pdf")]
+    for f in fs:
+        if f.endswith(".pdf"):
+            p = os.path.join(d, f).replace(os.sep, "/")
+            if p.startswith(PDF_UNLISTED_DIRS):
+                skipped["pdf reprint, not listed"].append(p)
+            else:
+                paths.append(p)
 
 def url_of(p):
     return BASE if p == "index.html" else BASE + p
